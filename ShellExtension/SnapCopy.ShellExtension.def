@@ -1,0 +1,4 @@
+LIBRARY "SnapCopy.ShellExtension.dll"
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

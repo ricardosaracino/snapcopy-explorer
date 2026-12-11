@@ -2,21 +2,26 @@
 
 Share files from Windows File Explorer to your phone with a QR code.
 
-Snap Copy is a C# Universal Windows Platform (UWP) app that appears in the Windows share dialog. It uploads selected files to Snap Copy and displays a QR code and download link when every file has been confirmed by the server.
+Snap Copy is a C# Universal Windows Platform (UWP) app with a native Explorer menu command. It uploads selected files to Snap Copy and displays a QR code and download link for the successfully uploaded files. The Windows share dialog remains supported.
+
+![Snap Copy showing a completed upload with a QR code, share link, and Copy link and Done buttons](docs/images/ready-to-share.png)
 
 ## Features
 
-- Share one or more files through the Windows share dialog.
-- See the current filename and overall upload percentage.
+- Right-click one or more files and choose **Share with Snap Copy** directly in the Windows 11 context menu.
+- Continue using **Share → Snap Copy** from the Windows share dialog or Explorer toolbar.
+- See the current filename, overall upload percentage, and uploaded/failed file counts.
 - Scan a QR code or copy the download link after uploading.
-- Retry a failed transfer from the first unconfirmed file in the same upload group.
+- Automatically retry each failed file once, then continue uploading the remaining files.
+- Hide the progress bar when all attempts finish; keep the final uploaded/failed counts visible.
 - Share any file type; folders and duplicate filenames are rejected before uploading.
 
 ## Requirements
 
-- Windows 10, build 17763 or later, or Windows 11.
+- Windows 10, build 17763 or later, or Windows 11, on **x64**.
 - An internet connection for uploads and downloads.
-- To build: Visual Studio 2022 with the UWP C# development tools and Windows SDK **10.0.19041.0**.
+- To build: Visual Studio 2022 with the UWP C# development tools, **MSVC v143 x64/x86 C++ build tools**, and Windows SDK **10.0.19041.0**.
+- Windows 11 provides the modern context menu; Windows 10 uses its classic context menu.
 - Windows **Developer Mode** enabled for local deployment.
 
 ## Build and deploy
@@ -30,7 +35,15 @@ Snap Copy is a C# Universal Windows Platform (UWP) app that appears in the Windo
 
 2. Open [SnapCopy.csproj](SnapCopy.csproj) in Visual Studio and restore NuGet packages.
 3. Select **Debug**, **x64**, and **Local Machine**.
-4. Build the project, then choose **Build > Deploy SnapCopy** to register the app and its share target with Windows.
+4. Build the project, then choose **Build > Deploy SnapCopy** to register the app, its Explorer command, and its share target with Windows.
+
+To build and redeploy locally from PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Run-SnapCopy.ps1
+```
+
+The script registers the latest build and refreshes Explorer's associations. Changed development builds receive a higher local package revision so Windows refreshes the native command registration. Finish any active uploads before redeploying; deployment closes the running app. `-NoLaunch` skips opening the instructions window, and `-SkipBuild` deploys the most recently generated local package.
 
 You can also build from a Visual Studio Developer PowerShell prompt:
 
@@ -38,19 +51,23 @@ You can also build from a Visual Studio Developer PowerShell prompt:
 msbuild .\SnapCopy.csproj /restore /p:Configuration=Debug /p:Platform=x64
 ```
 
-Building alone does not register the share target. Complete the deployment step before trying to share files. Package signing is disabled in the project; these instructions cover local development deployment.
+Building alone does not register either entry point. Complete the deployment step before trying to share files, then open a fresh context menu. The native DLL is compiled and included automatically by [ShellExtension/Build.ps1](ShellExtension/Build.ps1).
+
+Package signing is disabled; these instructions cover local development deployment. MSBuild reports `APPX0006` for the native COM surrogate's `runFullTrust` capability and recommends a Windows Application Packaging Project for store or sideload distribution. This repository does not provide a signed distribution package.
 
 ## Usage
 
 1. Select one or more files in File Explorer.
-2. Open the Windows **Share** dialog from the context menu or toolbar, then select **Snap Copy**.
+2. Right-click and choose **Share with Snap Copy**. Alternatively, open the Windows **Share** dialog from the context menu or toolbar and select **Snap Copy**.
 3. Keep the share window open while the files upload.
-4. Once the QR code appears, scan it with your phone to open the download page. You can also select and copy the displayed link.
+4. Once the QR code appears, scan it with your phone to open the download page, or choose **Copy link**.
 5. Download the files, then choose **Done** to close the share window.
 
-Launching Snap Copy from the Start menu displays usage instructions. Start transfers through the Windows share dialog.
+Launching Snap Copy from the Start menu displays usage instructions. Both Explorer entry points use the same upload, retry, progress, and QR-code flow.
 
-If an upload fails, choose **Retry** in the same window. Files already confirmed by the server are skipped; the failed file is uploaded again from the beginning. Closing the window does not preserve retry progress for a later session.
+After the upload attempts finish, the app requests a **550 × 870** content area in effective pixels. Windows adds its title bar and frame and may constrain the size to fit the display. The progress bar disappears, and the result remains scrollable when needed.
+
+If an upload fails, Snap Copy retries that file once from the beginning. A second failure is counted in the status banner, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To try failed files again, select them in File Explorer and start a new share. Closing the window does not preserve progress for a later session.
 
 ### File selection and sharing
 
@@ -67,13 +84,17 @@ POST https://snapcopy.cc/api/upload/{uuid}
 Multipart field: file
 ```
 
-The app requires a successful HTTP response and a JSON receipt with a nonempty `encFilename` for each upload. After all files are confirmed, it uses QRCoder to generate a QR code containing:
+The app requires a successful HTTP response and a JSON receipt with a nonempty `encFilename` to count a file as uploaded. Once all files have been attempted, it uses QRCoder to generate a QR code if at least one upload succeeded:
 
 ```text
 https://snapcopy.cc/download/{uuid}
 ```
 
-The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder` 1.6.0. The upload and download URLs are defined in [App.xaml.cs](App.xaml.cs); Windows share-target registration is defined in [Package.appxmanifest](Package.appxmanifest).
+The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder` 1.6.0. The upload and download URLs are defined in [App.xaml.cs](App.xaml.cs); Windows registrations are defined in [Package.appxmanifest](Package.appxmanifest).
+
+[ShellExtension/ShareCommand.cpp](ShellExtension/ShareCommand.cpp) implements `IExplorerCommand` in a native C++ DLL hosted by Windows' COM surrogate. It passes the selected shell items to the UWP file activation contract so Windows grants access to those files. A reserved `.snapcopy` association enables that contract without changing associations for common file types. The native command hides itself for folders or mixed file/folder selections. Its menu-state checks inspect shell attributes without opening files or contacting the upload service.
+
+The application UI lives in [ShareView.xaml](ShareView.xaml), activation and transfer handling in [App.xaml.cs](App.xaml.cs), and the two-attempt retry policy in [UploadRetry.cs](UploadRetry.cs). Activation handlers catch failures from setup and awaited uploads; [ActivationError.cs](ActivationError.cs) reports them through the share host or app window, including when either has already closed. Console test projects under `tests/` are separate from the packaged app.
 
 ## Contributing
 
@@ -81,9 +102,27 @@ Issues and pull requests are welcome. Include your Windows version, reproduction
 
 For changes to the share flow, build and deploy the app, then manually check:
 
-1. Share two small files with distinct names, confirm upload progress, scan the QR code, and download both files.
-2. Interrupt an upload, restore connectivity, and use **Retry** to finish the transfer.
+1. Share two small files with distinct names through each entry point, confirm upload progress, scan the QR code, and download both files.
+2. Interrupt an upload and confirm it is retried once. If both attempts fail, confirm the failed count increases and the remaining files are attempted.
 3. Confirm that folders and duplicate filenames are rejected before uploading.
+4. Check **Copy link**, **Done**, and the layout in a narrow window. The progress bar should disappear after completion. When all uploads fail, no QR code or share link should appear.
+
+Run the retry and activation error-handling checks with the .NET 9 SDK:
+
+```powershell
+dotnet run --project tests/UploadRetry.Tests
+dotnet run --project tests/ActivationError.Tests
+```
+
+After deploying, use the .NET 9 SDK to check the installed native command's title, icon, selection rules, and COM activation:
+
+```powershell
+dotnet run --project tests/ShellExtension.Tests
+```
+
+Add `-- --invoke` to additionally upload two generated sample files through the installed command. This optional integration check contacts `snapcopy.cc` and retains its temporary sample folder until you remove it after the upload finishes.
+
+These test commands do not upload files unless `--invoke` is supplied. The app itself has no preview or simulated-upload launch modes; use the real share flow for layout checks.
 
 ## Related projects and credits
 

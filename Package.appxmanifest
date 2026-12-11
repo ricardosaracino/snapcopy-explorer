@@ -1,5 +1,5 @@
-<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" IgnorableNamespaces="uap mp">
-  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="1.0.0.0"/>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10" xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4" xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap mp com desktop4 desktop5 rescap">
+  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="1.1.0.0"/>
   <mp:PhoneIdentity PhoneProductId="471e2736-3020-4d86-b74a-f3307f4574d1" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
   <Properties><DisplayName>Snap Copy</DisplayName><PublisherDisplayName>Snap Copy</PublisherDisplayName><Logo>Assets\Store.png</Logo></Properties>
   <Dependencies><TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0"/></Dependencies>
@@ -9,8 +9,32 @@
       <uap:VisualElements DisplayName="Snap Copy" Description="Upload files to Snap Copy" BackgroundColor="transparent" Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\Icon.png">
         <uap:SplashScreen Image="Assets\Splash.png"/>
       </uap:VisualElements>
-      <Extensions><uap:Extension Category="windows.shareTarget"><uap:ShareTarget><uap:SupportedFileTypes><uap:SupportsAnyFileType/></uap:SupportedFileTypes></uap:ShareTarget></uap:Extension></Extensions>
+      <Extensions>
+        <uap:Extension Category="windows.shareTarget">
+          <uap:ShareTarget><uap:SupportedFileTypes><uap:SupportsAnyFileType/></uap:SupportedFileTypes></uap:ShareTarget>
+        </uap:Extension>
+        <!-- Enables the file activation contract used by the Explorer command without claiming common file types. -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="snapcopy-transfer">
+            <uap:SupportedFileTypes><uap:FileType>.snapcopy</uap:FileType></uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Snap Copy Explorer command">
+              <com:Class Id="f671511c-2c34-4ef6-bafe-de89cff5cb09" Path="ShellExtension\SnapCopy.ShellExtension.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="ShareWithSnapCopy" Clsid="f671511c-2c34-4ef6-bafe-de89cff5cb09" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
     </Application>
   </Applications>
-  <Capabilities><Capability Name="internetClient"/></Capabilities>
+  <Capabilities><Capability Name="internetClient"/><rescap:Capability Name="runFullTrust"/></Capabilities>
 </Package>

@@ -21,11 +21,21 @@
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml"/>
     <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
+    <Page Include="ShareView.xaml" />
+    <Compile Include="ShareView.xaml.cs"><DependentUpon>ShareView.xaml</DependentUpon></Compile>
+    <Compile Include="UploadRetry.cs" />
+    <Compile Include="ActivationError.cs" />
     <AppxManifest Include="Package.appxmanifest"/>
     <Content Include="Assets\*.png"/>
     <Content Include="Assets\LICENSE.txt"/>
+    <Content Include="obj\$(Platform)\$(Configuration)\ShellExtension\SnapCopy.ShellExtension.dll">
+      <Link>ShellExtension\SnapCopy.ShellExtension.dll</Link>
+    </Content>
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14"/>
     <PackageReference Include="QRCoder" Version="1.6.0"/>
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets"/>
+  <Target Name="BuildExplorerCommand" BeforeTargets="PrepareForBuild">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\ShellExtension\Build.ps1&quot; -Platform &quot;$(Platform)&quot; -OutputDirectory &quot;$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\ShellExtension&quot;" />
+  </Target>
 </Project>

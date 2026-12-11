@@ -2,168 +2,367 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
 using System.Threading.Tasks;
 using QRCoder;
 using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.ApplicationModel.DataTransfer.ShareTarget;
+using Windows.Foundation;
 using Windows.Storage;
+using Windows.UI;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.Web.Http;
 
 namespace SnapCopy
 {
-    sealed partial class App : Application
+    sealed partial class App
     {
-        public App() { InitializeComponent(); }
+        public App()
+        {
+            InitializeComponent();
+        }
 
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
-            Window.Current.Content = new TextBlock
+            SetWindowColors();
+            Window.Current.Content = new Border
             {
-                Margin = new Thickness(24),
-                TextWrapping = TextWrapping.Wrap,
-                Text = "Select files in File Explorer, right-click, then choose Share with → Snap Copy."
+                Background = new SolidColorBrush(Colors.Black),
+                Padding = new Thickness(24),
+                Child = new TextBlock
+                {
+                    Foreground = new SolidColorBrush(Colors.White),
+                    TextWrapping = TextWrapping.Wrap,
+                    Text =
+                        "Select files in File Explorer, right-click, then choose Share with Snap Copy. You can also choose Share → Snap Copy."
+                }
             };
             Window.Current.Activate();
         }
 
         protected override async void OnShareTargetActivated(ShareTargetActivatedEventArgs args)
         {
-            var transfer = new Transfer(args.ShareOperation);
-            Window.Current.Content = new ScrollViewer { Content = transfer.Panel };
+            try
+            {
+                SetWindowColors();
+                var transfer = new Transfer(args.ShareOperation);
+                Window.Current.Content = new ScrollViewer
+                {
+                    Background = new SolidColorBrush(Colors.Black),
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Content = transfer.Panel
+                };
+                Window.Current.Activate();
+                await transfer.StartAsync();
+            }
+            catch (Exception error)
+            {
+                ActivationError.Report(error, message => args.ShareOperation.ReportError(message), ShowActivationError);
+            }
+        }
+
+        protected override async void OnFileActivated(FileActivatedEventArgs args)
+        {
+            try
+            {
+                SetWindowColors();
+                var transfer = new Transfer(null, args.Files);
+                Window.Current.Content = new ScrollViewer
+                {
+                    Background = new SolidColorBrush(Colors.Black),
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Content = transfer.Panel
+                };
+                Window.Current.Activate();
+                await transfer.StartAsync();
+            }
+            catch (Exception error)
+            {
+                ActivationError.Report(error, null, ShowActivationError);
+            }
+        }
+
+        private static void ShowActivationError(string message)
+        {
+            Window.Current.Content = new Border
+            {
+                Background = new SolidColorBrush(Colors.Black),
+                Padding = new Thickness(24),
+                Child = new TextBlock
+                {
+                    Foreground = new SolidColorBrush(Colors.White),
+                    TextWrapping = TextWrapping.Wrap,
+                    Text = $"Unable to share.\n\n{message}\n\nClose this window and try sharing the files again."
+                }
+            };
             Window.Current.Activate();
-            await transfer.StartAsync();
+        }
+
+        private static void SetWindowColors()
+        {
+            var titleBar = ApplicationView.GetForCurrentView().TitleBar;
+            titleBar.BackgroundColor = Colors.Black;
+            titleBar.ForegroundColor = Colors.White;
+            titleBar.ButtonBackgroundColor = Colors.Black;
+            titleBar.ButtonForegroundColor = Colors.White;
+            titleBar.InactiveBackgroundColor = Colors.Black;
+            titleBar.InactiveForegroundColor = Colors.White;
+            titleBar.ButtonInactiveBackgroundColor = Colors.Black;
+            titleBar.ButtonInactiveForegroundColor = Colors.White;
         }
     }
 
-    sealed class Transfer
+    internal sealed class Transfer
     {
         private static readonly HttpClient Client = new HttpClient();
-        private readonly ShareOperation operation;
-        private readonly Guid group = Guid.NewGuid();
-        private readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        private readonly ProgressBar progress = new ProgressBar { IsIndeterminate = true };
-        private readonly TextBlock percentage = new TextBlock();
-        private readonly List<ulong> sizes = new List<ulong>();
-        private double totalBytes;
-        private double confirmedBytes;
-        private IReadOnlyList<StorageFile> files;
-        private int uploaded;
+        private readonly ShareOperation _operation;
+        private readonly IReadOnlyList<IStorageItem> _selectedItems;
+        private readonly Guid _group = Guid.NewGuid();
+        private readonly ShareView _view = new ShareView();
+        private readonly TextBlock _status;
+        private readonly ProgressBar _progress;
+        private readonly TextBlock _percentage;
+        private readonly List<ulong> _sizes = new List<ulong>();
+        private readonly List<string> _failures = new List<string>();
+        private double _totalBytes;
+        private double _confirmedBytes;
+        private IReadOnlyList<StorageFile> _files;
+        private int _uploaded;
+        private int _failed;
 
-        internal StackPanel Panel { get; } = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
+        internal StackPanel Panel { get; } = new StackPanel();
 
         internal Transfer(ShareOperation operation)
         {
-            this.operation = operation;
-            Panel.Children.Add(status);
-            Panel.Children.Add(progress);
-            Panel.Children.Add(percentage);
+            _operation = operation;
+            _status = _view.Status;
+            _progress = _view.UploadProgress;
+            _percentage = _view.Percentage;
+            Panel.Children.Add(_view);
+            _view.DoneButton.Click += (s, e) =>
+            {
+                if (operation != null) operation.ReportCompleted();
+                else Application.Current.Exit();
+            };
+            _view.CopyLinkButton.Click += (s, e) =>
+            {
+                try
+                {
+                    var content = new DataPackage();
+                    content.SetText(_view.ShareLink.Text);
+                    Clipboard.SetContent(content);
+                    Clipboard.Flush();
+                    _view.CopyLinkButton.Content = "Copied!";
+                }
+                catch (Exception)
+                {
+                    _view.CopyLinkButton.Content = "Try copying again";
+                    _status.Text = "Couldn’t copy the link. Select the share link to copy it manually.";
+                    _view.StatusRow.Visibility = Visibility.Visible;
+                }
+            };
+        }
+
+        internal Transfer(ShareOperation operation, IReadOnlyList<IStorageItem> items) : this(operation)
+        {
+            _selectedItems = items;
         }
 
         internal async Task StartAsync()
         {
             try
             {
-                status.Text = "Reading selected files…";
-                operation.ReportStarted();
-                var items = await operation.Data.GetStorageItemsAsync();
-                files = items.OfType<StorageFile>().ToList();
-                if (files.Count == 0 || files.Count != items.Count)
+                _status.Text = "Reading selected files…";
+                _operation?.ReportStarted();
+                var items = _selectedItems ?? await _operation.Data.GetStorageItemsAsync();
+                _files = items.OfType<StorageFile>().ToList();
+                if (_files.Count == 0 || _files.Count != items.Count)
                     throw new InvalidOperationException("Select individual files in File Explorer.");
-                if (files.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
-                    throw new InvalidOperationException("Two selected files have the same name. Rename one before sharing them together.");
-                operation.ReportDataRetrieved();
-                foreach (var file in files)
+                if (_files.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != _files.Count)
+                    throw new InvalidOperationException(
+                        "Two selected files have the same name. Rename one before sharing them together.");
+                _operation?.ReportDataRetrieved();
+                foreach (var file in _files)
                 {
                     var properties = await file.GetBasicPropertiesAsync();
-                    sizes.Add(properties.Size);
-                    totalBytes += properties.Size;
+                    _sizes.Add(properties.Size);
+                    _totalBytes += properties.Size;
                 }
-                progress.IsIndeterminate = false;
+
+                _progress.IsIndeterminate = false;
+                ShowSummary(_files.Count);
                 ShowProgress(0);
             }
             catch (Exception ex)
             {
-                operation.ReportError(ex.Message);
+                if (_operation != null) _operation.ReportError(ex.Message);
+                else
+                {
+                    _view.Heading.Text = "Unable to share";
+                    _view.Subtitle.Text = ex.Message;
+                    _view.StateIcon.Glyph = "\uE7BA";
+                    _view.SummaryBanner.Visibility = Visibility.Collapsed;
+                    _progress.Visibility = Visibility.Collapsed;
+                    _view.StatusRow.Visibility = Visibility.Collapsed;
+                    _view.Actions.Visibility = Visibility.Visible;
+                    _view.CopyLinkButton.Visibility = Visibility.Collapsed;
+                    _view.CopyColumn.Width = new GridLength(0);
+                    _view.Actions.ColumnSpacing = 0;
+                }
+
                 return;
             }
+
             await UploadAsync();
         }
 
         private async Task UploadAsync()
         {
-            try
+            for (var index = 0; index < _files.Count; index++)
             {
-                while (uploaded < files.Count)
+                var file = _files[index];
+                var fileSize = _sizes[index];
+                var error = await UploadRetry.RunAsync(async attempt =>
                 {
-                    var file = files[uploaded];
-                    status.Text = $"Uploading {uploaded + 1} of {files.Count} · {file.Name}";
+                    _status.Text = attempt == 0
+                        ? $"Uploading {index + 1} of {_files.Count} · {file.Name}"
+                        : $"Retrying {file.Name} · retry 1 of 1";
                     using (var stream = await file.OpenReadAsync())
                     using (var form = new HttpMultipartFormDataContent())
+                    using (var progressLifetime = new CancellationTokenSource())
                     {
                         form.Add(new HttpStreamContent(stream), "file", file.Name);
-                        bool active = true;
+                        // Ignore notifications queued after this attempt has finished.
+                        var progressToken = progressLifetime.Token;
                         var updates = new Progress<HttpProgress>(p =>
                         {
-                            if (!active) return;
-                            double fraction = p.TotalBytesToSend.GetValueOrDefault() > 0
-                                ? Math.Min(1, (double)p.BytesSent / p.TotalBytesToSend.Value)
-                                : Math.Min(1, p.BytesSent / Math.Max(1d, sizes[uploaded]));
-                            ShowProgress(sizes[uploaded] * fraction);
+                            if (progressToken.IsCancellationRequested) return;
+                            try
+                            {
+                                var fraction = p.TotalBytesToSend.GetValueOrDefault() > 0
+                                    ? Math.Min(1, (double)p.BytesSent / p.TotalBytesToSend.Value)
+                                    : Math.Min(1, p.BytesSent / Math.Max(1d, fileSize));
+                                ShowProgress(fileSize * fraction);
+                            }
+                            catch (Exception)
+                            {
+                                // The view can close before its queued progress notification runs.
+                                // Completion is still observed by the awaited upload task.
+                            }
                         });
                         try
                         {
-                            using (var response = await Client.PostAsync(new Uri($"https://snapcopy.cc/api/upload/{group:D}"), form).AsTask(updates))
+                            using (var response = await Client
+                                       .PostAsync(new Uri($"https://snapcopy.cc/api/upload/{_group:D}"), form)
+                                       .AsTask(progressToken, updates))
                             {
                                 response.EnsureSuccessStatusCode();
-                                var receipt = Windows.Data.Json.JsonObject.Parse(await response.Content.ReadAsStringAsync());
+                                var receipt =
+                                    Windows.Data.Json.JsonObject.Parse(await response.Content.ReadAsStringAsync());
                                 if (string.IsNullOrEmpty(receipt.GetNamedString("encFilename")))
-                                    throw new InvalidOperationException("Snap Copy returned an incomplete upload receipt.");
+                                    throw new InvalidOperationException(
+                                        "Snap Copy returned an incomplete upload receipt.");
                             }
                         }
-                        finally { active = false; }
+                        finally
+                        {
+                            progressLifetime.Cancel();
+                            ShowProgress(0);
+                        }
                     }
-                    confirmedBytes += sizes[uploaded];
-                    uploaded++;
-                    ShowProgress(0);
+                });
+
+                if (error == null)
+                {
+                    _confirmedBytes += fileSize;
+                    _uploaded++;
+                }
+                else
+                {
+                    _failed++;
+                    _failures.Add($"{file.Name}: {error.Message}");
+                    _view.FailureDetails.Text = string.Join("\n", _failures);
+                    _view.FailureDetails.Visibility = Visibility.Visible;
                 }
 
-                var link = $"https://snapcopy.cc/download/{group:D}";
-                var image = CreateQr(link);
-                status.Text = $"Uploaded {uploaded} of {files.Count}. Scan to open on your phone.";
-                Panel.Children.Add(image);
-                Panel.Children.Add(new TextBlock { Text = link, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap });
-                var done = new Button { Content = "Done" };
-                done.Click += (s, e) => operation.ReportCompleted();
-                Panel.Children.Add(done);
-            }
-            catch (Exception ex)
-            {
+                ShowSummary(_files.Count);
                 ShowProgress(0);
-                status.Text = uploaded < files.Count
-                    ? $"Uploaded {uploaded} of {files.Count}. Couldn’t upload {files[uploaded].Name}. {ex.Message}"
-                    : $"Files uploaded. Couldn’t display the QR code. {ex.Message}";
-                var retry = new Button { Content = "Retry" };
-                Panel.Children.Add(retry);
-                retry.Click += async (s, e) =>
-                {
-                    retry.IsEnabled = false;
-                    Panel.Children.Remove(retry);
-                    await UploadAsync();
-                };
+            }
+
+            ShowResult(_files.Count);
+        }
+
+        private void ShowSummary(int total)
+        {
+            _view.Summary.Text = $"{_uploaded} of {total} files uploaded - {_failed} failed";
+            _view.Summary.Foreground = new SolidColorBrush(_failed == 0
+                ? Color.FromArgb(255, 74, 222, 128)
+                : Color.FromArgb(255, 252, 165, 165));
+            _view.SummaryBanner.Background = new SolidColorBrush(_failed == 0
+                ? Color.FromArgb(255, 20, 51, 34)
+                : Color.FromArgb(255, 63, 29, 34));
+            _view.SummaryBanner.BorderBrush = new SolidColorBrush(_failed == 0
+                ? Color.FromArgb(255, 27, 67, 48)
+                : Color.FromArgb(255, 97, 40, 48));
+        }
+
+        private void ShowResult(int total)
+        {
+            // UWP sizes the content in effective pixels; Windows adds its native title bar and frame.
+            // The scroll viewer remains usable if Windows declines the resize.
+            ApplicationView.GetForCurrentView().TryResizeView(new Size(550, 870));
+            ShowSummary(total);
+            _progress.IsIndeterminate = false;
+            _progress.Visibility = Visibility.Collapsed;
+            _percentage.Visibility = Visibility.Collapsed;
+            _view.Heading.Text = _uploaded > 0 ? "Ready to share" : "Upload failed";
+            _view.Subtitle.Text = _uploaded > 0
+                ? $"{_uploaded} {(_uploaded == 1 ? "file" : "files")} uploaded"
+                : "We couldn’t upload your files.";
+            _view.StateIcon.Glyph = _uploaded > 0 ? "\uE73E" : "\uE7BA";
+            _status.Text = _failed > 0
+                ? "Each failed file was retried once. Share those files again to try another upload."
+                : "";
+            _view.StatusRow.Visibility = _failed > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _view.Actions.Visibility = Visibility.Visible;
+            _view.CopyLinkButton.Visibility = _uploaded > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _view.CopyColumn.Width = _uploaded > 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            if (_uploaded == 0)
+            {
+                _view.Actions.ColumnSpacing = 0;
+                return;
+            }
+
+            var link = $"https://snapcopy.cc/download/{_group:D}";
+            _view.ShareLink.Text = link;
+            _view.ShareContent.Visibility = Visibility.Visible;
+            try
+            {
+                _view.QrHost.Child = CreateQr(link);
+            }
+            catch (Exception)
+            {
+                _view.QrSection.Visibility = Visibility.Collapsed;
+                _status.Text = "Files uploaded. Couldn’t display the QR code; use Copy link to share them.";
+                _view.StatusRow.Visibility = Visibility.Visible;
             }
         }
 
         private void ShowProgress(double currentBytes)
         {
-            double fraction = totalBytes > 0
-                ? (confirmedBytes + currentBytes) / totalBytes
-                : (double)uploaded / files.Count;
-            int value = uploaded == files.Count ? 100 : Math.Min(99, (int)(fraction * 100));
-            progress.Value = value;
-            percentage.Text = $"{value}%";
+            var fraction = _totalBytes > 0
+                ? (_confirmedBytes + currentBytes) / _totalBytes
+                : (double)_uploaded / _files.Count;
+            var value = _uploaded == _files.Count ? 100 : Math.Min(99, (int)(fraction * 100));
+            _progress.Value = value;
+            _percentage.Text = $"{value}%";
         }
 
         private static Image CreateQr(string link)
@@ -173,23 +372,25 @@ namespace SnapCopy
             {
                 const int scale = 6;
                 var modules = data.ModuleMatrix;
-                int size = modules.Count * scale;
+                var size = modules.Count * scale;
                 var pixels = new byte[size * size * 4];
-                for (int y = 0; y < size; y++)
+                for (var y = 0; y < size; y++)
                 {
-                    for (int x = 0; x < size; x++)
+                    for (var x = 0; x < size; x++)
                     {
-                        byte shade = modules[y / scale][x / scale] ? (byte)0 : (byte)255;
-                        int offset = (y * size + x) * 4;
+                        var shade = modules[y / scale][x / scale] ? (byte)0 : (byte)255;
+                        var offset = (y * size + x) * 4;
                         pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = shade;
                         pixels[offset + 3] = 255;
                     }
                 }
+
                 var bitmap = new WriteableBitmap(size, size);
                 using (var output = bitmap.PixelBuffer.AsStream())
                     output.Write(pixels, 0, pixels.Length);
                 bitmap.Invalidate();
-                return new Image { Source = bitmap, Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Left };
+                return new Image
+                    { Source = bitmap, Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Left };
             }
         }
     }
