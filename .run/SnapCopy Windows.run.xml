@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SnapCopy Windows" type="RunNativeExe" factoryName="Native Executable">
+    <option name="EXE_PATH" value="C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" />
+    <option name="PROGRAM_PARAMETERS" value="-NoProfile -ExecutionPolicy RemoteSigned -File &quot;$PROJECT_DIR$/Run-SnapCopy.ps1&quot;" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="PASS_PARENT_ENVS" value="1" />
+    <method v="2" />
+  </configuration>
+</component>
