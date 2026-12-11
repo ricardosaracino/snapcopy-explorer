@@ -11,6 +11,7 @@ using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.Foundation;
 using Windows.Storage;
 using Windows.UI;
+using Windows.UI.Popups;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -22,6 +23,8 @@ namespace SnapCopy
 {
     sealed partial class App
     {
+        private bool _showingTransferNotice;
+
         public App()
         {
             InitializeComponent();
@@ -29,20 +32,51 @@ namespace SnapCopy
 
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
+            if (Window.Current.Content != null)
+            {
+                Window.Current.Activate();
+                return;
+            }
             SetWindowColors();
             Window.Current.Content = new Border
             {
                 Background = new SolidColorBrush(Colors.Black),
                 Padding = new Thickness(24),
-                Child = new TextBlock
+                Child = new StackPanel
                 {
-                    Foreground = new SolidColorBrush(Colors.White),
-                    TextWrapping = TextWrapping.Wrap,
-                    Text =
-                        "Select files in File Explorer, right-click, then choose Share with Snap Copy. You can also choose Share → Snap Copy."
+                    Spacing = 16,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Foreground = new SolidColorBrush(Colors.White),
+                            TextWrapping = TextWrapping.Wrap,
+                            Text = "Select files in File Explorer, right-click, then choose Share with Snap Copy. You can also choose Share → Snap Copy."
+                        },
+                        CreatePrivacyButton()
+                    }
                 }
             };
             Window.Current.Activate();
+        }
+
+        private static HyperlinkButton CreatePrivacyButton()
+        {
+            var button = new HyperlinkButton { Content = "Privacy & sharing", HorizontalAlignment = HorizontalAlignment.Left };
+            button.Click += OnPrivacyClicked;
+            return button;
+        }
+
+        private static async void OnPrivacyClicked(object sender, RoutedEventArgs args)
+        {
+            try
+            {
+                await UploadPrivacy.ShowSettingsAsync();
+            }
+            catch (Exception error)
+            {
+                ActivationError.Report(error, null, ShowActivationError);
+            }
         }
 
         protected override async void OnShareTargetActivated(ShareTargetActivatedEventArgs args)
@@ -71,6 +105,24 @@ namespace SnapCopy
         {
             try
             {
+                // Preserve the active upload and its download link on another Explorer activation.
+                if (Window.Current.Content is ScrollViewer)
+                {
+                    Window.Current.Activate();
+                    if (_showingTransferNotice) return;
+                    _showingTransferNotice = true;
+                    try
+                    {
+                        await new MessageDialog(
+                            "Finish the current transfer and close its window before sharing more files.",
+                            "Snap Copy is already sharing").ShowAsync();
+                    }
+                    finally
+                    {
+                        _showingTransferNotice = false;
+                    }
+                    return;
+                }
                 SetWindowColors();
                 var transfer = new Transfer(null, args.Files);
                 Window.Current.Content = new ScrollViewer
@@ -148,8 +200,19 @@ namespace SnapCopy
             Panel.Children.Add(_view);
             _view.DoneButton.Click += (s, e) =>
             {
-                if (operation != null) operation.ReportCompleted();
-                else Application.Current.Exit();
+                try
+                {
+                    if (operation != null) operation.ReportCompleted();
+                    else Application.Current.Exit();
+                }
+                catch (Exception error)
+                {
+                    ActivationError.Report(error, null, message =>
+                    {
+                        _status.Text = "Couldn’t close the transfer. Close this window to finish. " + message;
+                        _view.StatusRow.Visibility = Visibility.Visible;
+                    });
+                }
             };
             _view.CopyLinkButton.Click += (s, e) =>
             {
@@ -196,6 +259,12 @@ namespace SnapCopy
                     _totalBytes += properties.Size;
                 }
 
+                if (!await UploadPrivacy.EnsureConsentAsync())
+                {
+                    if (_operation != null) _operation.ReportCompleted();
+                    else Application.Current.Exit();
+                    return;
+                }
                 _progress.IsIndeterminate = false;
                 ShowSummary(_files.Count);
                 ShowProgress(0);

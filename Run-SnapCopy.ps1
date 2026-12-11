@@ -4,9 +4,9 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer
 $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.ComponentGroup.UWP.BuildTools -property installationPath
 if (!$install) { throw 'Install Visual Studio UWP Build Tools to run SnapCopy.' }
 
-$project = Join-Path $PSScriptRoot 'SnapCopy.csproj'
+$project = Join-Path $PSScriptRoot 'Packaging\SnapCopy.Package.wapproj'
 $msbuild = Join-Path $install 'MSBuild\Current\Bin\amd64\MSBuild.exe'
-$packageDir = Join-Path $PSScriptRoot 'bin\x64\Debug\LocalPackages'
+$packageDir = Join-Path $PSScriptRoot 'bin\x64\Debug\PackagedLocal'
 if (!$SkipBuild) {
     & $msbuild $project /restore /p:Configuration=Debug /p:Platform=x64 "/p:AppxPackageDir=$packageDir\" /v:minimal
     if ($LASTEXITCODE) { exit $LASTEXITCODE }

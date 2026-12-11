@@ -1,5 +1,6 @@
 param(
     [string]$Platform = 'x64',
+    [string]$ManifestPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'Package.appxmanifest'),
     [Parameter(Mandatory = $true)][string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
@@ -34,7 +35,7 @@ $libraryDirectories = @((Join-Path $toolsRoot 'lib\x64'), (Join-Path $sdk "Lib\$
 $env:INCLUDE = $includeDirectories -join ';'
 $env:LIB = $libraryDirectories -join ';'
 
-$manifest = [xml](Get-Content -LiteralPath (Join-Path $repo 'Package.appxmanifest') -Raw)
+$manifest = [xml](Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8)
 function ConvertTo-CppString([string]$value) { return $value.Replace('\', '\\').Replace('"', '\"') }
 $header = @(
     ('#define SNAPCOPY_PACKAGE_NAME L"' + (ConvertTo-CppString $manifest.Package.Identity.Name) + '"'),

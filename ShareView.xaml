@@ -116,7 +116,11 @@
                                    FontSize="16" TextAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Share link" FontSize="17" FontWeight="SemiBold" />
+                        <Grid>
+                            <TextBlock Text="Share link" FontSize="17" FontWeight="SemiBold" />
+                            <HyperlinkButton Content="Privacy &amp; sharing" Click="OnPrivacyClicked" HorizontalAlignment="Right"
+                                             FontSize="12" Padding="0" MinHeight="20" />
+                        </Grid>
                         <Border Background="Black" BorderBrush="#3f3f46" BorderThickness="1"
                                 CornerRadius="10" Padding="12">
                             <TextBlock x:Name="ShareLink" x:FieldModifier="internal" FontSize="14" TextWrapping="Wrap"

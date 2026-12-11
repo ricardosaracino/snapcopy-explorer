@@ -19,6 +19,7 @@ class __declspec(uuid("f671511c-2c34-4ef6-bafe-de89cff5cb09")) ShareCommand fina
 public:
     IFACEMETHODIMP GetTitle(IShellItemArray*, PWSTR* title) override
     {
+        if (!title) return E_POINTER;
         return SHStrDupW(L"Share with Snap Copy", title);
     }
 
@@ -36,6 +37,7 @@ public:
 
     IFACEMETHODIMP GetToolTip(IShellItemArray*, PWSTR* tooltip) override
     {
+        if (!tooltip) return E_POINTER;
         return SHStrDupW(L"Upload the selected files and get a QR code and download link.", tooltip);
     }
 

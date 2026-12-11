@@ -1,0 +1,27 @@
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <WapProjPath Condition="'$(WapProjPath)' == ''">$(MSBuildExtensionsPath)\Microsoft\DesktopBridge\</WapProjPath>
+  </PropertyGroup>
+  <Import Project="$(WapProjPath)Microsoft.DesktopBridge.props" />
+  <PropertyGroup>
+    <ProjectGuid>{2D8F8246-A29C-48D6-A5F0-2F93B154D4D3}</ProjectGuid>
+    <TargetPlatformVersion>10.0.19041.0</TargetPlatformVersion>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <EntryPointProjectUniqueName>..\SnapCopy.csproj</EntryPointProjectUniqueName>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxBundle>Never</AppxBundle>
+    <SnapCopyPackageManifest Condition="'$(SnapCopyPackageManifest)' == ''">$(MSBuildProjectDirectory)\Package.appxmanifest</SnapCopyPackageManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppxManifest Include="$(SnapCopyPackageManifest)"><Link>Package.appxmanifest</Link></AppxManifest>
+    <Content Include="..\Assets\*.png"><Link>Assets\%(Filename)%(Extension)</Link></Content>
+    <Content Include="..\Assets\LICENSE.txt"><Link>Assets\LICENSE.txt</Link></Content>
+    <ProjectReference Include="..\SnapCopy.csproj" />
+  </ItemGroup>
+  <Import Project="$(WapProjPath)Microsoft.DesktopBridge.targets" />
+</Project>

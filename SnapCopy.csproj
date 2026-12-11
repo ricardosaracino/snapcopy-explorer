@@ -17,6 +17,13 @@
     <MinimumVisualStudioVersion>16</MinimumVisualStudioVersion>
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <SnapCopyAppManifest Condition="'$(SnapCopyAppManifest)' == ''">$(MSBuildProjectDirectory)\Package.appxmanifest</SnapCopyAppManifest>
+    <SnapCopyAppSettings Condition="'$(SnapCopyAppSettings)' == ''">$(MSBuildProjectDirectory)\AppSettings.json</SnapCopyAppSettings>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <UseDotNetNativeToolchain>true</UseDotNetNativeToolchain>
   </PropertyGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml"/>
@@ -25,9 +32,14 @@
     <Compile Include="ShareView.xaml.cs"><DependentUpon>ShareView.xaml</DependentUpon></Compile>
     <Compile Include="UploadRetry.cs" />
     <Compile Include="ActivationError.cs" />
-    <AppxManifest Include="Package.appxmanifest"/>
+    <Compile Include="UploadPrivacy.cs" />
+    <AppxManifest Include="$(SnapCopyAppManifest)"><Link>Package.appxmanifest</Link></AppxManifest>
+    <Content Include="$(SnapCopyAppSettings)"><Link>AppSettings.json</Link></Content>
     <Content Include="Assets\*.png"/>
     <Content Include="Assets\LICENSE.txt"/>
+    <Content Include="LICENSE" />
+    <Content Include="Licenses\*.txt" />
+    <Content Include="Properties\Default.rd.xml" />
     <Content Include="obj\$(Platform)\$(Configuration)\ShellExtension\SnapCopy.ShellExtension.dll">
       <Link>ShellExtension\SnapCopy.ShellExtension.dll</Link>
     </Content>
@@ -36,6 +48,6 @@
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets"/>
   <Target Name="BuildExplorerCommand" BeforeTargets="PrepareForBuild">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\ShellExtension\Build.ps1&quot; -Platform &quot;$(Platform)&quot; -OutputDirectory &quot;$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\ShellExtension&quot;" />
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\ShellExtension\Build.ps1&quot; -Platform &quot;$(Platform)&quot; -ManifestPath &quot;$(SnapCopyAppManifest)&quot; -OutputDirectory &quot;$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\ShellExtension&quot;" />
   </Target>
 </Project>

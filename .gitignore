@@ -5,3 +5,4 @@ AppPackages/
 BundleArtifacts/
 *.user
 *.pfx
+Packaging/StoreConfig.json
