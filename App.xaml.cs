@@ -38,31 +38,25 @@ namespace SnapCopy
                 return;
             }
             SetWindowColors();
-            Window.Current.Content = new Border
-            {
-                Background = new SolidColorBrush(Colors.Black),
-                Padding = new Thickness(24),
-                Child = new StackPanel
-                {
-                    Spacing = 16,
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Foreground = new SolidColorBrush(Colors.White),
-                            TextWrapping = TextWrapping.Wrap,
-                            Text = "Select files in File Explorer, right-click, then choose Share with Snap Copy. You can also choose Share → Snap Copy."
-                        },
-                        CreatePrivacyButton()
-                    }
-                }
-            };
+            var content = CreateMessageView(
+                "Select files in File Explorer, right-click, then choose Share with Snap Copy. You can also choose Share → Snap Copy.");
+            Window.Current.Content = content;
             Window.Current.Activate();
+            FitWindowToContent(content);
         }
 
         private static HyperlinkButton CreatePrivacyButton()
         {
-            var button = new HyperlinkButton { Content = "Privacy & sharing", HorizontalAlignment = HorizontalAlignment.Left };
+            var button = new HyperlinkButton
+            {
+                Content = "Privacy & sharing",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 161, 161, 170)),
+                FontSize = 12,
+                Padding = new Thickness(0),
+                MinHeight = 20
+            };
             button.Click += OnPrivacyClicked;
             return button;
         }
@@ -143,18 +137,45 @@ namespace SnapCopy
 
         private static void ShowActivationError(string message)
         {
-            Window.Current.Content = new Border
+            var content = CreateMessageView(
+                $"Unable to share.\n\n{message}\n\nClose this window and try sharing the files again.");
+            Window.Current.Content = content;
+            Window.Current.Activate();
+            FitWindowToContent(content);
+        }
+
+        private static Border CreateMessageView(string message)
+        {
+            return new Border
             {
                 Background = new SolidColorBrush(Colors.Black),
                 Padding = new Thickness(24),
-                Child = new TextBlock
+                Child = new Grid
                 {
-                    Foreground = new SolidColorBrush(Colors.White),
-                    TextWrapping = TextWrapping.Wrap,
-                    Text = $"Unable to share.\n\n{message}\n\nClose this window and try sharing the files again."
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Foreground = new SolidColorBrush(Colors.White),
+                            TextWrapping = TextWrapping.Wrap,
+                            Margin = new Thickness(0, 40, 0, 0),
+                            Text = message
+                        },
+                        CreatePrivacyButton()
+                    }
                 }
             };
-            Window.Current.Activate();
+        }
+
+        internal static void FitWindowToContent(FrameworkElement content)
+        {
+            // Measure in effective pixels so each screen fits its text and controls.
+            // Transfers remain scrollable if Windows constrains or declines the resize.
+            const double width = 550;
+            content.Measure(new Size(width, double.PositiveInfinity));
+            var view = ApplicationView.GetForCurrentView();
+            view.SetPreferredMinSize(new Size(360, 240));
+            view.TryResizeView(new Size(width, Math.Max(240, Math.Ceiling(content.DesiredSize.Height))));
         }
 
         private static void SetWindowColors()
@@ -198,6 +219,7 @@ namespace SnapCopy
             _progress = _view.UploadProgress;
             _percentage = _view.Percentage;
             Panel.Children.Add(_view);
+            _view.Loaded += (s, e) => App.FitWindowToContent(_view);
             _view.DoneButton.Click += (s, e) =>
             {
                 try
@@ -266,7 +288,6 @@ namespace SnapCopy
                     return;
                 }
                 _progress.IsIndeterminate = false;
-                ShowSummary(_files.Count);
                 ShowProgress(0);
             }
             catch (Exception ex)
@@ -277,13 +298,13 @@ namespace SnapCopy
                     _view.Heading.Text = "Unable to share";
                     _view.Subtitle.Text = ex.Message;
                     _view.StateIcon.Glyph = "\uE7BA";
-                    _view.SummaryBanner.Visibility = Visibility.Collapsed;
                     _progress.Visibility = Visibility.Collapsed;
                     _view.StatusRow.Visibility = Visibility.Collapsed;
                     _view.Actions.Visibility = Visibility.Visible;
                     _view.CopyLinkButton.Visibility = Visibility.Collapsed;
                     _view.CopyColumn.Width = new GridLength(0);
                     _view.Actions.ColumnSpacing = 0;
+                    App.FitWindowToContent(_view);
                 }
 
                 return;
@@ -361,43 +382,24 @@ namespace SnapCopy
                     _view.FailureDetails.Visibility = Visibility.Visible;
                 }
 
-                ShowSummary(_files.Count);
                 ShowProgress(0);
             }
 
-            ShowResult(_files.Count);
+            ShowResult();
         }
 
-        private void ShowSummary(int total)
+        private void ShowResult()
         {
-            _view.Summary.Text = $"{_uploaded} of {total} files uploaded - {_failed} failed";
-            _view.Summary.Foreground = new SolidColorBrush(_failed == 0
-                ? Color.FromArgb(255, 74, 222, 128)
-                : Color.FromArgb(255, 252, 165, 165));
-            _view.SummaryBanner.Background = new SolidColorBrush(_failed == 0
-                ? Color.FromArgb(255, 20, 51, 34)
-                : Color.FromArgb(255, 63, 29, 34));
-            _view.SummaryBanner.BorderBrush = new SolidColorBrush(_failed == 0
-                ? Color.FromArgb(255, 27, 67, 48)
-                : Color.FromArgb(255, 97, 40, 48));
-        }
-
-        private void ShowResult(int total)
-        {
-            // UWP sizes the content in effective pixels; Windows adds its native title bar and frame.
-            // The scroll viewer remains usable if Windows declines the resize.
-            ApplicationView.GetForCurrentView().TryResizeView(new Size(550, 870));
-            ShowSummary(total);
             _progress.IsIndeterminate = false;
             _progress.Visibility = Visibility.Collapsed;
             _percentage.Visibility = Visibility.Collapsed;
             _view.Heading.Text = _uploaded > 0 ? "Ready to share" : "Upload failed";
             _view.Subtitle.Text = _uploaded > 0
-                ? $"{_uploaded} {(_uploaded == 1 ? "file" : "files")} uploaded"
+                ? $"{_uploaded} {(_uploaded == 1 ? "file" : "files")} uploaded. Scan the QR code to download."
                 : "We couldn’t upload your files.";
             _view.StateIcon.Glyph = _uploaded > 0 ? "\uE73E" : "\uE7BA";
             _status.Text = _failed > 0
-                ? "Each failed file was retried once. Share those files again to try another upload."
+                ? $"{_failed} {(_failed == 1 ? "file" : "files")} failed after one retry. Share {(_failed == 1 ? "it" : "them")} again to retry."
                 : "";
             _view.StatusRow.Visibility = _failed > 0 ? Visibility.Visible : Visibility.Collapsed;
             _view.Actions.Visibility = Visibility.Visible;
@@ -406,6 +408,7 @@ namespace SnapCopy
             if (_uploaded == 0)
             {
                 _view.Actions.ColumnSpacing = 0;
+                App.FitWindowToContent(_view);
                 return;
             }
 
@@ -419,9 +422,11 @@ namespace SnapCopy
             catch (Exception)
             {
                 _view.QrSection.Visibility = Visibility.Collapsed;
+                _view.Subtitle.Text = $"{_uploaded} {(_uploaded == 1 ? "file" : "files")} uploaded. Copy the link to share {(_uploaded == 1 ? "it" : "them")}.";
                 _status.Text = "Files uploaded. Couldn’t display the QR code; use Copy link to share them.";
                 _view.StatusRow.Visibility = Visibility.Visible;
             }
+            App.FitWindowToContent(_view);
         }
 
         private void ShowProgress(double currentBytes)

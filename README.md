@@ -4,16 +4,16 @@ Share files from Windows File Explorer to your phone with a QR code.
 
 Snap Copy is a C# Universal Windows Platform (UWP) app with a native Explorer menu command. It uploads selected files to Snap Copy and displays a QR code and download link for the successfully uploaded files. The Windows share dialog remains supported.
 
-![Snap Copy showing a completed upload with a QR code, share link, and Copy link and Done buttons](docs/images/ready-to-share.png)
+![Snap Copy showing two uploaded files, the updated scan-to-download message, a QR code, share link, and Privacy & sharing link](docs/images/ready-to-share.png)
 
 ## Features
 
 - Right-click one or more files and choose **Share with Snap Copy** directly in the Windows 11 context menu.
 - Continue using **Share → Snap Copy** from the Windows share dialog or Explorer toolbar.
-- See the current filename, overall upload percentage, and uploaded/failed file counts.
+- See the current filename and overall upload percentage during transfers.
 - Scan a QR code or copy the download link after uploading.
 - Automatically retry each failed file once, then continue uploading the remaining files.
-- Hide the progress bar when all attempts finish; keep the final uploaded/failed counts visible.
+- See the uploaded file count and any failure details after the progress bar disappears.
 - Share any file type; folders and duplicate filenames are rejected before uploading.
 - Review an upload disclosure before the first transfer and reset the remembered choice through **Privacy & sharing**.
 
@@ -80,13 +80,15 @@ The second command builds and checks a `.msixupload` under `bin/Store/Submission
 
 Launching Snap Copy from the Start menu displays usage instructions. Both Explorer entry points use the same upload, retry, progress, and QR-code flow.
 
+![Snap Copy launch window with File Explorer sharing instructions and Privacy & sharing at the top right](docs/images/launch-instructions.png)
+
 Launching the app again keeps an existing transfer screen and its link. Finish and close the current Explorer transfer before sharing another selection; the app prompts you if a transfer window is already open.
 
 **Privacy & sharing** shows how files are transferred and lets you choose **Ask before uploading again**. This resets the saved choice for future transfers; it does not delete existing uploads or cancel an active transfer. **Read the privacy policy** opens [snapcopy.cc](https://snapcopy.cc/); choose **Privacy Statement** from the site's menu.
 
-After the upload attempts finish, the app requests a **550 × 870** content area in effective pixels. Windows adds its title bar and frame and may constrain the size to fit the display. The progress bar disappears, and the result remains scrollable when needed.
+The app requests a **550-pixel-wide** content area in effective pixels and fits the height to each screen's content. Windows adds its title bar and frame and may constrain the size to fit the display. The privacy link stays at the top right on every screen. The progress bar disappears after uploading, and the result remains scrollable when needed.
 
-If an upload fails, Snap Copy retries that file once from the beginning. A second failure is counted in the status banner, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To try failed files again, select them in File Explorer and start a new share. Closing the window does not preserve progress for a later session.
+If an upload fails, Snap Copy retries that file once from the beginning. A second failure appears in the failure details, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To try failed files again, select them in File Explorer and start a new share. Closing the window does not preserve progress for a later session.
 
 ### File selection and sharing
 

@@ -69,77 +69,66 @@
             BorderThickness="1"
             CornerRadius="20"
             HorizontalAlignment="Stretch">
-            <StackPanel Spacing="20">
-                <StackPanel Spacing="8">
-                    <Border
-                        Width="56" Height="56" Margin="0,4,0,8"
-                        Background="#38203d" CornerRadius="28"
-                        HorizontalAlignment="Center">
-                        <FontIcon x:Name="StateIcon" x:FieldModifier="internal" Glyph="&#xE898;" FontSize="26" Foreground="#e879f9" />
-                    </Border>
-                    <TextBlock x:Name="Heading" x:FieldModifier="internal" Text="Uploading files" FontSize="32" FontWeight="Bold"
-                               TextAlignment="Center" TextWrapping="Wrap" />
-                    <TextBlock x:Name="Subtitle" x:FieldModifier="internal" Text="Keep this window open while we upload."
-                               Foreground="#a1a1aa" FontSize="16" TextAlignment="Center" TextWrapping="Wrap" />
-                </StackPanel>
-
+            <Grid>
                 <StackPanel>
-                    <Border x:Name="SummaryBanner" x:FieldModifier="internal" Background="#143322" BorderBrush="#1b4330"
-                            BorderThickness="1" CornerRadius="6" Padding="12,9">
-                        <TextBlock x:Name="Summary" x:FieldModifier="internal" Text="Reading selected files…"
-                                   Foreground="#4ade80" FontSize="14" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite" />
-                    </Border>
+                    <StackPanel Spacing="8">
+                        <Border
+                            Width="56" Height="56" Margin="0,4,0,8"
+                            Background="#38203d" CornerRadius="28"
+                            HorizontalAlignment="Center">
+                            <FontIcon x:Name="StateIcon" x:FieldModifier="internal" Glyph="&#xE898;" FontSize="26" Foreground="#e879f9" />
+                        </Border>
+                        <TextBlock x:Name="Heading" x:FieldModifier="internal" Text="Uploading files" FontSize="32" FontWeight="Bold"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock x:Name="Subtitle" x:FieldModifier="internal" Text="Keep this window open while we upload."
+                                   Foreground="#a1a1aa" FontSize="16" TextAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+
                     <ProgressBar x:Name="UploadProgress" x:FieldModifier="internal" IsIndeterminate="True"
-                                 Foreground="#e879f9" Background="#3f3f46" Height="6" Margin="0,10,0,0"
+                                 Foreground="#e879f9" Background="#3f3f46" Height="6" Margin="0,20,0,0"
                                  AutomationProperties.Name="Upload progress" />
                     <Grid x:Name="StatusRow" x:FieldModifier="internal" ColumnSpacing="12" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="Status" x:FieldModifier="internal" Foreground="#a1a1aa" FontSize="13" TextWrapping="Wrap" />
+                        <TextBlock x:Name="Status" x:FieldModifier="internal" Foreground="#a1a1aa" FontSize="13" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="Percentage" x:FieldModifier="internal" Grid.Column="1" Foreground="#a1a1aa" FontSize="13" />
                     </Grid>
                     <TextBlock x:Name="FailureDetails" x:FieldModifier="internal" Visibility="Collapsed" Foreground="#fca5a5"
                                FontSize="13" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,10,0,0" />
-                </StackPanel>
 
-                <StackPanel x:Name="ShareContent" x:FieldModifier="internal" Visibility="Collapsed" Spacing="20">
-                    <StackPanel x:Name="QrSection" x:FieldModifier="internal" Spacing="8">
-                        <Border Background="White" CornerRadius="16" Padding="12" MaxWidth="300"
-                                HorizontalAlignment="Stretch">
-                            <Viewbox x:Name="QrHost" x:FieldModifier="internal" Stretch="Uniform" StretchDirection="DownOnly"
-                                     AutomationProperties.Name="Scan to open the download link" />
-                        </Border>
-                        <TextBlock Text="Scan with your phone’s camera" Foreground="#a1a1aa"
-                                   FontSize="16" TextAlignment="Center" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Spacing="8">
-                        <Grid>
-                            <TextBlock Text="Share link" FontSize="17" FontWeight="SemiBold" />
-                            <HyperlinkButton Content="Privacy &amp; sharing" Click="OnPrivacyClicked" HorizontalAlignment="Right"
-                                             FontSize="12" Padding="0" MinHeight="20" />
-                        </Grid>
+                    <StackPanel x:Name="ShareContent" x:FieldModifier="internal" Visibility="Collapsed" Spacing="20" Margin="0,20,0,0">
+                        <StackPanel x:Name="QrSection" x:FieldModifier="internal">
+                            <Border Background="White" CornerRadius="16" Padding="12" MaxWidth="300"
+                                    HorizontalAlignment="Stretch">
+                                <Viewbox x:Name="QrHost" x:FieldModifier="internal" Stretch="Uniform" StretchDirection="DownOnly"
+                                         AutomationProperties.Name="Scan to open the download link" />
+                            </Border>
+                        </StackPanel>
                         <Border Background="Black" BorderBrush="#3f3f46" BorderThickness="1"
                                 CornerRadius="10" Padding="12">
                             <TextBlock x:Name="ShareLink" x:FieldModifier="internal" FontSize="14" TextWrapping="Wrap"
                                        IsTextSelectionEnabled="True" AutomationProperties.Name="Share link" />
                         </Border>
                     </StackPanel>
-                </StackPanel>
 
-                <Grid x:Name="Actions" x:FieldModifier="internal" Visibility="Collapsed" ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition x:Name="CopyColumn" x:FieldModifier="internal" Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Button x:Name="CopyLinkButton" x:FieldModifier="internal" Content="Copy link" Style="{StaticResource ShareButton}" />
-                    <Button x:Name="DoneButton" x:FieldModifier="internal" Grid.Column="1" Content="Done"
-                            Background="#e879f9" Foreground="Black" BorderBrush="#e879f9"
-                            Style="{StaticResource ShareButton}" />
-                </Grid>
-            </StackPanel>
+                    <Grid x:Name="Actions" x:FieldModifier="internal" Visibility="Collapsed" ColumnSpacing="12" Margin="0,20,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="CopyColumn" x:FieldModifier="internal" Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="CopyLinkButton" x:FieldModifier="internal" Content="Copy link" Style="{StaticResource ShareButton}" />
+                        <Button x:Name="DoneButton" x:FieldModifier="internal" Grid.Column="1" Content="Done"
+                                Background="#e879f9" Foreground="Black" BorderBrush="#e879f9"
+                                Style="{StaticResource ShareButton}" />
+                    </Grid>
+                </StackPanel>
+                <HyperlinkButton Content="Privacy &amp; sharing" Click="OnPrivacyClicked"
+                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-12,-6,0"
+                                 Foreground="#a1a1aa" FontSize="12" Padding="0" MinHeight="20" />
+            </Grid>
         </Border>
     </Grid>
 </UserControl>
